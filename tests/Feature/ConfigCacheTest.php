@@ -76,3 +76,48 @@ test('config value with helper function in config file', function (): void {
     $unserialized = unserialize($serialized);
     expect((string) $unserialized['mail']['password'])->toBe($plaintext);
 });
+
+test('config value never exports its decrypted value once it has been read', function (): void {
+    $plaintext = 'database-password-read-before-caching';
+    $encrypted = createConfigryptService()->encrypt($plaintext);
+    $configValue = configrypt_value($encrypted, 'fallback');
+
+    // A service provider may read the value while config:cache boots the application.
+    expect((string) $configValue)->toBe($plaintext);
+
+    $exported = var_export(['database' => ['password' => $configValue]], true);
+
+    expect($exported)->toContain($encrypted);
+    expect($exported)->not->toContain($plaintext);
+    expect(print_r($configValue, true))->not->toContain($plaintext);
+
+    ob_start();
+    var_dump($configValue);
+    expect((string) ob_get_clean())->not->toContain($plaintext);
+
+    $recreated = eval("return {$exported};");
+    expect((string) $recreated['database']['password'])->toBe($plaintext);
+});
+
+test('config value cached by a previous release still loads', function (): void {
+    $plaintext = 'value-from-an-old-cache';
+    $encrypted = createConfigryptService()->encrypt($plaintext);
+
+    // Shape written to bootstrap/cache/config.php by earlier releases.
+    $recreated = ConfigValue::__set_state([
+        'decryptedValue' => $plaintext,
+        'isDecrypted' => true,
+        'encryptedValue' => $encrypted,
+        'default' => 'fallback',
+    ]);
+
+    expect($recreated->getValue())->toBe($plaintext);
+    expect(var_export($recreated, true))->not->toContain("'{$plaintext}'");
+});
+
+test('config value returns its default when decryption fails, on every read', function (): void {
+    $configValue = configrypt_value('ENC:not-a-valid-payload', 'fallback');
+
+    expect($configValue->getValue())->toBe('fallback');
+    expect($configValue->getValue())->toBe('fallback');
+});
