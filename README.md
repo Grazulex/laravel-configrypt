@@ -113,8 +113,10 @@ php artisan vendor:publish --tag=configrypt-config
 ### 3. Encrypt your secrets
 
 ```bash
-php artisan configrypt:encrypt "my-super-secret-password"
+php artisan configrypt:encrypt
 ```
+
+The command asks for the value with hidden input, which keeps it out of your shell history. You can also pass it as an argument: `php artisan configrypt:encrypt "my-super-secret-password"`.
 
 Output:
 ```
@@ -288,30 +290,38 @@ AWS_SECRET_ACCESS_KEY=ENC:AbCdEf1234567890=
 
 ### Multi-Environment Setup
 
-```bash
-# Development
-CONFIGRYPT_KEY=dev-key-32-characters-long-----
-DB_PASSWORD=ENC:dev-encrypted-password
+Use one key per environment. The encrypted values can live in the committed `.env.*` files, but each key must come from the environment of the server or from your CI secrets, never from a file you commit:
 
-# Production  
-CONFIGRYPT_KEY=prod-key-32-characters-long----
+```bash
+# .env.production (committed)
 DB_PASSWORD=ENC:prod-encrypted-password
+
+# Server environment or CI secret (not committed)
+CONFIGRYPT_KEY=<random key, see "Changing Keys">
 ```
 
 More examples are available in the **[Examples Wiki](https://github.com/Grazulex/laravel-configrypt/wiki/Examples)**.
 
 ## 🔑 Changing Keys
 
-You can define a custom `CONFIGRYPT_KEY` in `.env` to use a dedicated encryption key different from `APP_KEY`.
+You can define a custom `CONFIGRYPT_KEY` to use a dedicated encryption key different from `APP_KEY`. Generate it randomly, for example:
+
+```bash
+php -r "echo base64_encode(random_bytes(32)), PHP_EOL;"
+```
+
+When `CONFIGRYPT_KEY` is not set, `APP_KEY` is used. `APP_KEY` usually sits in the same `.env` file as the encrypted values, so anyone who can read that file can decrypt them: set a dedicated `CONFIGRYPT_KEY` outside of that file before you commit or share an encrypted `.env`.
+
+To rotate the key, use `php artisan configrypt:rotate-keys`. Its backup of the environment file holds the values readable with the old key: keep it out of version control and delete it once the rotation is verified.
 
 > 💡 Remember: only encrypted values with the correct key can be decrypted. Keep your key safe!
 
 ## 🛡️ Security Considerations
 
-- **Environment Variable Safety**: Decrypted values never touch disk after load, only stored in runtime memory
+- **Environment Variable Safety**: Helpers decrypt values in memory. With `php artisan config:cache`, values read with `configrypt_env()` in config files are written decrypted to `bootstrap/cache/config.php`; use `configrypt_value()` to keep them encrypted in the cache
 - **Prefix Protection**: `ENC:` prefix ensures only intended values are decrypted
 - **Error Handling**: Graceful fallbacks prevent application crashes from decryption failures
-- **Key Management**: Only encrypted values with the correct key can be decrypted - keep your key safe!
+- **Key Management**: Only encrypted values with the correct key can be decrypted - keep your key safe, random, and out of the files you commit
 - **Production Usage**: Ideal for `.env.staging`, `.env.production`, or vault-managed `.env` overrides
 - **Team Sharing**: Perfect for sharing `.env` securely in teams or across pipelines
 
