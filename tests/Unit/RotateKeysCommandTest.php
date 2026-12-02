@@ -28,7 +28,7 @@ class RotateKeysCommandTest extends TestCase
         foreach (scandir($this->directory) ?: [] as $entry) {
             $path = $this->directory . '/' . $entry;
 
-            if (is_file($path)) {
+            if (is_link($path) || is_file($path)) {
                 unlink($path);
             }
         }
@@ -135,6 +135,52 @@ class RotateKeysCommandTest extends TestCase
         $this->assertCount(1, $backups);
         $this->assertSame($original, file_get_contents($backups[0]));
         $this->assertNotSame($original, file_get_contents($this->envFile));
+    }
+
+    public function test_backup_is_readable_by_its_owner_only(): void
+    {
+        file_put_contents($this->envFile, 'SECRET=' . $this->service(self::OLD_KEY)->encrypt('value') . "\n");
+        chmod($this->envFile, 0600);
+
+        $umask = umask(0022);
+
+        try {
+            $this->artisan('configrypt:rotate-keys', [
+                '--file' => $this->envFile,
+                '--new-key' => self::NEW_KEY,
+                '--force' => true,
+            ])->assertExitCode(0)->run();
+        } finally {
+            umask($umask);
+        }
+
+        $backups = glob($this->envFile . '.backup-*') ?: [];
+
+        $this->assertCount(1, $backups);
+        $this->assertSame(0600, fileperms($backups[0]) & 0777);
+        $this->assertSame(0600, fileperms($this->envFile) & 0777);
+    }
+
+    public function test_does_not_write_through_an_existing_backup_path(): void
+    {
+        $original = 'SECRET=' . $this->service(self::OLD_KEY)->encrypt('value') . "\n";
+        file_put_contents($this->envFile, $original);
+
+        $target = $this->directory . '/elsewhere';
+        file_put_contents($target, 'untouched');
+
+        foreach (range(0, 2) as $offset) {
+            symlink($target, $this->envFile . '.backup-' . date('YmdHis', time() + $offset));
+        }
+
+        $this->artisan('configrypt:rotate-keys', [
+            '--file' => $this->envFile,
+            '--new-key' => self::NEW_KEY,
+            '--force' => true,
+        ])->assertExitCode(1)->run();
+
+        $this->assertSame('untouched', file_get_contents($target));
+        $this->assertSame($original, file_get_contents($this->envFile));
     }
 
     public function test_uses_old_key_option(): void
