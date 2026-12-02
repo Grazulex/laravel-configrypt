@@ -86,11 +86,11 @@ class ConfigryptService
         }
 
         try {
-            return $this->encrypter->decrypt($encryptedValue);
+            return $this->decryptWith($this->encrypter, $encryptedValue);
         } catch (DecryptException $decryptException) {
             foreach ($this->previousEncrypters as $previousEncrypter) {
                 try {
-                    return $previousEncrypter->decrypt($encryptedValue);
+                    return $this->decryptWith($previousEncrypter, $encryptedValue);
                 } catch (DecryptException) {
                     // Try the next previous key
                 }
@@ -185,6 +185,32 @@ class ConfigryptService
         }
 
         return $normalized;
+    }
+
+    /**
+     * Decrypt a payload and read back the serialized string it holds.
+     *
+     * Values are encrypted with serialization enabled, so the plaintext is
+     * always a serialized string (`s:<length>:"<bytes>";`). It is parsed
+     * here instead of being passed to unserialize(), so a payload can never
+     * instantiate an object.
+     */
+    protected function decryptWith(Encrypter $encrypter, string $payload): string
+    {
+        $plaintext = $encrypter->decrypt($payload, false);
+
+        if (! is_string($plaintext) || preg_match('/^s:(\d+):"/', $plaintext, $matches) !== 1) {
+            throw new DecryptException('The decrypted value is not a string.');
+        }
+
+        $offset = strlen($matches[0]);
+        $length = (int) $matches[1];
+
+        if (strlen($plaintext) !== $offset + $length + 2 || substr($plaintext, $offset + $length) !== '";') {
+            throw new DecryptException('The decrypted value is not a string.');
+        }
+
+        return substr($plaintext, $offset, $length);
     }
 
     protected function makeEncrypter(string $key, string $cipher): Encrypter
