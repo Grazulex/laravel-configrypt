@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [v1.11.0] - 2026-12-02
+
+### Security
+
+- Decrypted values are parsed without `unserialize()`.
+- A `configrypt_value()` that was already read no longer exports its plaintext through `var_export` (and so `config:cache`), `print_r` or `var_dump`.
+- No built-in fallback key anymore: without a configured key, `ConfigValue` returns its default value instead of decrypting with a test key.
+- Key and plaintext parameters are marked `#[\SensitiveParameter]`, so they no longer appear in exception traces.
+- `configrypt:rotate-keys` creates its backup readable by the owner only (0600) and never writes through an existing path or link.
+
+### Added
+
+- `configrypt:encrypt` asks for the value with hidden input when none is given on the command line, so the secret stays out of the shell history.
+
+### Changed
+
+- The README explains where the encryption key must be stored (not in a committed `.env`).
+
+### Upgrade notes
+
+- Run `php artisan config:cache` again, and delete (or `chmod 600`) old `.env.backup-*` files created by `rotate-keys`.
+
 ## [v1.7.0] - 2026-10-08
 
 ### Changed
