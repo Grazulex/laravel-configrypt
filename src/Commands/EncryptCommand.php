@@ -10,7 +10,7 @@ use LaravelConfigrypt\Services\ConfigryptService;
 
 class EncryptCommand extends Command
 {
-    protected $signature = 'configrypt:encrypt {value : The value to encrypt}';
+    protected $signature = 'configrypt:encrypt {value? : The value to encrypt (asked with hidden input when omitted, which keeps it out of the shell history)}';
 
     protected $description = 'Encrypt a value for use in .env files';
 
@@ -18,7 +18,11 @@ class EncryptCommand extends Command
     {
         $value = $this->argument('value');
 
-        if (empty($value)) {
+        if ($value === null && $this->input->isInteractive()) {
+            $value = $this->secret('Value to encrypt');
+        }
+
+        if (! is_string($value) || $value === '') {
             $this->error('Value cannot be empty.');
 
             return self::FAILURE;
