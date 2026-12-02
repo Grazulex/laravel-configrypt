@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use LaravelConfigrypt\Services\ConfigryptService;
 use LaravelConfigrypt\Support\ConfigValue;
 
 test('it stores encrypted value without decrypting', function (): void {
@@ -98,4 +99,14 @@ test('configrypt value helper', function (): void {
 
     expect($configValue)->toBeInstanceOf(ConfigValue::class);
     expect((string) $configValue)->toBe($plaintext);
+});
+
+test('it falls back to the default when no key is configured', function (): void {
+    // Encrypted with the key that earlier releases used when none was configured.
+    $encrypted = createConfigryptService('test-key-1234567890123456789012')->encrypt('value');
+
+    app()->offsetUnset(ConfigryptService::class);
+    config(['configrypt.key' => null, 'app.key' => null]);
+
+    expect((new ConfigValue($encrypted, 'fallback'))->getValue())->toBe('fallback');
 });

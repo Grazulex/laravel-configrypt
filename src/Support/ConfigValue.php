@@ -59,11 +59,6 @@ class ConfigValue implements Stringable
                 $cipher = config('configrypt.cipher', 'AES-256-CBC');
                 $previousKeys = config('configrypt.previous_keys');
 
-                // Default key for testing if no config available
-                if (! $configryptKey) {
-                    $configryptKey = 'test-key-1234567890123456789012';
-                }
-
                 $service = new ConfigryptService(
                     $configryptKey,
                     $prefix,
