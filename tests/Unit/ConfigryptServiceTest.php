@@ -119,3 +119,20 @@ describe('ConfigryptService', function (): void {
         expect($service->decrypt($encrypted2))->toBe($originalValue);
     });
 });
+
+it('keeps keys out of exception stack traces', function (): void {
+    $previous = ini_set('zend.exception_ignore_args', '0');
+
+    try {
+        new ConfigryptService('Sup3rS3cretKeyMaterial', 'ENC:', 'AES-128-CBC', 'Pr3vi0usS3cretKey');
+        $trace = '';
+    } catch (Throwable $throwable) {
+        $trace = $throwable->getTraceAsString();
+    } finally {
+        ini_set('zend.exception_ignore_args', (string) $previous);
+    }
+
+    expect($trace)->not->toBe('');
+    expect($trace)->not->toContain('Sup3rS3cret');
+    expect($trace)->toContain('SensitiveParameterValue');
+});

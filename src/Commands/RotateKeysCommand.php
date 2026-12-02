@@ -8,6 +8,7 @@ use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use LaravelConfigrypt\Services\ConfigryptService;
+use SensitiveParameter;
 
 class RotateKeysCommand extends Command
 {
@@ -216,7 +217,7 @@ class RotateKeysCommand extends Command
             . '([A-Za-z0-9+\/=]+)\3([ \t]*(?:#[^\r\n]*)?)(?=\r?$)/m';
     }
 
-    protected function formatEnvValue(string $value): string
+    protected function formatEnvValue(#[SensitiveParameter] string $value): string
     {
         if (preg_match('/^[A-Za-z0-9_\-.:+\/=]*$/', $value) === 1) {
             return $value;

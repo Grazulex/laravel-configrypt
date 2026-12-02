@@ -7,6 +7,7 @@ namespace LaravelConfigrypt\Services;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Encryption\Encrypter;
 use InvalidArgumentException;
+use SensitiveParameter;
 
 class ConfigryptService
 {
@@ -32,9 +33,11 @@ class ConfigryptService
      *                                                              array or a comma-separated string.
      */
     public function __construct(
+        #[SensitiveParameter]
         protected ?string $key,
         protected string $prefix = 'ENC:',
         string $cipher = 'AES-256-CBC',
+        #[SensitiveParameter]
         array|string|null $previousKeys = null
     ) {
         if (in_array($key, [null, '', '0'], true)) {
@@ -60,7 +63,7 @@ class ConfigryptService
     /**
      * Encrypt a value with the configured prefix.
      */
-    public function encrypt(string $value): string
+    public function encrypt(#[SensitiveParameter] string $value): string
     {
         $encrypted = $this->encrypter->encrypt($value);
 
@@ -149,7 +152,7 @@ class ConfigryptService
      *
      * @return array<int, string>
      */
-    public static function normalizeKeys(array|string|null $keys): array
+    public static function normalizeKeys(#[SensitiveParameter] array|string|null $keys): array
     {
         if ($keys === null) {
             return [];
@@ -208,7 +211,7 @@ class ConfigryptService
         return substr($plaintext, $offset, $length);
     }
 
-    protected function makeEncrypter(string $key, string $cipher): Encrypter
+    protected function makeEncrypter(#[SensitiveParameter] string $key, string $cipher): Encrypter
     {
         // Ensure the key is the right length for the cipher
         if ($cipher === 'AES-256-CBC' && strlen($key) !== 32) {
