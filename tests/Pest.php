@@ -4,10 +4,8 @@ use LaravelConfigrypt\LaravelConfigryptServiceProvider;
 use LaravelConfigrypt\Services\ConfigryptService;
 use Orchestra\Testbench\TestCase;
 
-uses(TestCase::class)->in('Feature', 'Unit');
-
 // Global setup for all tests
-beforeEach(function (): void {
+uses(TestCase::class)->beforeEach(function (): void {
     // Set up default test environment
     config([
         'app.key' => 'base64:' . base64_encode('test-app-key-1234567890123456'),
@@ -25,7 +23,7 @@ beforeEach(function (): void {
     if (! function_exists('configrypt_env')) {
         require_once __DIR__ . '/../src/helpers.php';
     }
-});
+})->in('Feature', 'Unit');
 
 // Helper function to create a service with test configuration
 function createConfigryptService(?string $key = null, ?string $prefix = null, ?string $cipher = null): ConfigryptService

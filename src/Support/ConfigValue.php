@@ -5,6 +5,7 @@ namespace LaravelConfigrypt\Support;
 use LaravelConfigrypt\Services\ConfigryptService;
 use Stringable;
 use Throwable;
+use WeakMap;
 
 /**
  * A lazy configuration value that defers decryption until runtime.
@@ -16,9 +17,14 @@ use Throwable;
  */
 class ConfigValue implements Stringable
 {
-    private ?string $decryptedValue = null;
-
-    private bool $isDecrypted = false;
+    /**
+     * Decrypted values, kept outside the instance properties so that
+     * var_export() (used by config:cache), print_r() and var_dump()
+     * never see them.
+     *
+     * @var WeakMap<self, array{value: string|null}>|null
+     */
+    private static ?WeakMap $decrypted = null;
 
     public function __construct(
         private string $encryptedValue,
@@ -30,17 +36,19 @@ class ConfigValue implements Stringable
      */
     public function getValue(): ?string
     {
-        if (! $this->isDecrypted) {
-            $this->decrypt();
+        self::$decrypted ??= new WeakMap;
+
+        if (! self::$decrypted->offsetExists($this)) {
+            self::$decrypted[$this] = ['value' => $this->decrypt()];
         }
 
-        return $this->decryptedValue;
+        return self::$decrypted[$this]['value'];
     }
 
     /**
      * Decrypt the value using the ConfigryptService.
      */
-    private function decrypt(): void
+    private function decrypt(): ?string
     {
         try {
             // Try to resolve the service - might not be available during config loading
@@ -50,11 +58,6 @@ class ConfigValue implements Stringable
                 $prefix = config('configrypt.prefix', 'ENC:');
                 $cipher = config('configrypt.cipher', 'AES-256-CBC');
                 $previousKeys = config('configrypt.previous_keys');
-
-                // Default key for testing if no config available
-                if (! $configryptKey) {
-                    $configryptKey = 'test-key-1234567890123456789012';
-                }
 
                 $service = new ConfigryptService(
                     $configryptKey,
@@ -67,16 +70,14 @@ class ConfigValue implements Stringable
             }
 
             if ($service->isEncrypted($this->encryptedValue)) {
-                $this->decryptedValue = $service->decrypt($this->encryptedValue);
-            } else {
-                $this->decryptedValue = $this->encryptedValue;
+                return $service->decrypt($this->encryptedValue);
             }
+
+            return $this->encryptedValue;
         } catch (Throwable) {
             // Fallback to default if decryption fails
-            $this->decryptedValue = $this->default;
+            return $this->default;
         }
-
-        $this->isDecrypted = true;
     }
 
     /**
@@ -107,8 +108,6 @@ class ConfigValue implements Stringable
     {
         $this->encryptedValue = $data['encryptedValue'];
         $this->default = $data['default'] ?? null;
-        $this->decryptedValue = null;
-        $this->isDecrypted = false;
     }
 
     /**

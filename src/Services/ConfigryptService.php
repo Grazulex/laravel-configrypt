@@ -7,6 +7,7 @@ namespace LaravelConfigrypt\Services;
 use Illuminate\Contracts\Encryption\DecryptException;
 use Illuminate\Encryption\Encrypter;
 use InvalidArgumentException;
+use SensitiveParameter;
 
 class ConfigryptService
 {
@@ -32,18 +33,15 @@ class ConfigryptService
      *                                                              array or a comma-separated string.
      */
     public function __construct(
+        #[SensitiveParameter]
         protected ?string $key,
         protected string $prefix = 'ENC:',
         string $cipher = 'AES-256-CBC',
+        #[SensitiveParameter]
         array|string|null $previousKeys = null
     ) {
-        // For PHPStan analysis, use a dummy key if no key is provided
         if (in_array($key, [null, '', '0'], true)) {
-            if (defined('PHPSTAN_ANALYSIS')) {
-                $key = str_repeat('a', 32); // Dummy key for analysis
-            } else {
-                throw new InvalidArgumentException('Encryption key cannot be empty. Please set CONFIGRYPT_KEY or APP_KEY.');
-            }
+            throw new InvalidArgumentException('Encryption key cannot be empty. Please set CONFIGRYPT_KEY or APP_KEY.');
         }
 
         $this->encrypter = $this->makeEncrypter($key, $cipher);
@@ -65,7 +63,7 @@ class ConfigryptService
     /**
      * Encrypt a value with the configured prefix.
      */
-    public function encrypt(string $value): string
+    public function encrypt(#[SensitiveParameter] string $value): string
     {
         $encrypted = $this->encrypter->encrypt($value);
 
@@ -86,11 +84,11 @@ class ConfigryptService
         }
 
         try {
-            return $this->encrypter->decrypt($encryptedValue);
+            return $this->decryptWith($this->encrypter, $encryptedValue);
         } catch (DecryptException $decryptException) {
             foreach ($this->previousEncrypters as $previousEncrypter) {
                 try {
-                    return $previousEncrypter->decrypt($encryptedValue);
+                    return $this->decryptWith($previousEncrypter, $encryptedValue);
                 } catch (DecryptException) {
                     // Try the next previous key
                 }
@@ -154,7 +152,7 @@ class ConfigryptService
      *
      * @return array<int, string>
      */
-    public static function normalizeKeys(array|string|null $keys): array
+    public static function normalizeKeys(#[SensitiveParameter] array|string|null $keys): array
     {
         if ($keys === null) {
             return [];
@@ -187,7 +185,33 @@ class ConfigryptService
         return $normalized;
     }
 
-    protected function makeEncrypter(string $key, string $cipher): Encrypter
+    /**
+     * Decrypt a payload and read back the serialized string it holds.
+     *
+     * Values are encrypted with serialization enabled, so the plaintext is
+     * always a serialized string (`s:<length>:"<bytes>";`). It is parsed
+     * here instead of being passed to unserialize(), so a payload can never
+     * instantiate an object.
+     */
+    protected function decryptWith(Encrypter $encrypter, string $payload): string
+    {
+        $plaintext = $encrypter->decrypt($payload, false);
+
+        if (! is_string($plaintext) || preg_match('/^s:(\d+):"/', $plaintext, $matches) !== 1) {
+            throw new DecryptException('The decrypted value is not a string.');
+        }
+
+        $offset = strlen($matches[0]);
+        $length = (int) $matches[1];
+
+        if (strlen($plaintext) !== $offset + $length + 2 || substr($plaintext, $offset + $length) !== '";') {
+            throw new DecryptException('The decrypted value is not a string.');
+        }
+
+        return substr($plaintext, $offset, $length);
+    }
+
+    protected function makeEncrypter(#[SensitiveParameter] string $key, string $cipher): Encrypter
     {
         // Ensure the key is the right length for the cipher
         if ($cipher === 'AES-256-CBC' && strlen($key) !== 32) {

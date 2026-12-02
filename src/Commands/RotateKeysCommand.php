@@ -8,6 +8,7 @@ use Exception;
 use Illuminate\Console\Command;
 use Illuminate\Support\Str;
 use LaravelConfigrypt\Services\ConfigryptService;
+use SensitiveParameter;
 
 class RotateKeysCommand extends Command
 {
@@ -143,13 +144,14 @@ class RotateKeysCommand extends Command
         if (! $this->option('no-backup')) {
             $backup = $file . '.backup-' . date('YmdHis');
 
-            if (! copy($file, $backup)) {
+            if (! $this->writeBackup($backup, $content)) {
                 $this->error("Unable to create the backup file: {$backup}");
 
                 return self::FAILURE;
             }
 
             $this->comment("Backup created: {$backup}");
+            $this->warn('The backup holds the values readable with the current key: keep it out of version control and delete it once the rotation is verified.');
         }
 
         if (file_put_contents($file, $newContent, LOCK_EX) === false) {
@@ -175,6 +177,39 @@ class RotateKeysCommand extends Command
         $this->comment('Clear the configuration cache (php artisan config:clear) if it is cached.');
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Write the backup readable by its owner only.
+     *
+     * The file is created under a restrictive umask, so it is never readable
+     * by other users, not even while it is being written, and the "x" mode
+     * refuses to reuse an existing path (or to follow a symbolic link).
+     */
+    protected function writeBackup(string $path, string $content): bool
+    {
+        $umask = umask(0077);
+
+        try {
+            $handle = @fopen($path, 'x');
+        } finally {
+            umask($umask);
+        }
+
+        if ($handle === false) {
+            return false;
+        }
+
+        $written = fwrite($handle, $content) === strlen($content);
+        $closed = fclose($handle);
+
+        if (! $written || ! $closed) {
+            @unlink($path);
+
+            return false;
+        }
+
+        return chmod($path, 0600);
     }
 
     protected function resolveFilePath(): string
@@ -216,7 +251,7 @@ class RotateKeysCommand extends Command
             . '([A-Za-z0-9+\/=]+)\3([ \t]*(?:#[^\r\n]*)?)(?=\r?$)/m';
     }
 
-    protected function formatEnvValue(string $value): string
+    protected function formatEnvValue(#[SensitiveParameter] string $value): string
     {
         if (preg_match('/^[A-Za-z0-9_\-.:+\/=]*$/', $value) === 1) {
             return $value;
