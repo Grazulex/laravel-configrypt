@@ -135,6 +135,12 @@ API_SECRET=ENC:XyZ123AbC456DeF789GhI012JkL==
 JWT_SECRET=ENC:MnOpQrStUvWxYzAbCdEfGhIjKl==
 ```
 
+Or let `configrypt:set` encrypt the value and write it into `.env` for you (atomic write, `--dry-run` to preview, `--file` for another file):
+
+```bash
+php artisan configrypt:set DB_PASSWORD
+```
+
 ### 5. Use in your application
 
 **⚠️ Important: Laravel's `env()` function cannot be automatically decrypted due to early caching.**

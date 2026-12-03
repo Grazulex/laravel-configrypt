@@ -10,6 +10,7 @@ use LaravelConfigrypt\Commands\CheckCommand;
 use LaravelConfigrypt\Commands\DecryptCommand;
 use LaravelConfigrypt\Commands\EncryptCommand;
 use LaravelConfigrypt\Commands\RotateKeysCommand;
+use LaravelConfigrypt\Commands\SetCommand;
 use LaravelConfigrypt\Services\ConfigryptService;
 use LaravelConfigrypt\Support\EnvironmentDecryptor;
 use Override;
@@ -68,6 +69,7 @@ class LaravelConfigryptServiceProvider extends ServiceProvider
                 DecryptCommand::class,
                 RotateKeysCommand::class,
                 CheckCommand::class,
+                SetCommand::class,
             ]);
         }
     }
