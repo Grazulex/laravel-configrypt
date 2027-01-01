@@ -165,13 +165,7 @@ class CheckCommand extends Command
     {
         $name = strtoupper($name);
 
-        foreach ($patterns as $pattern) {
-            if (Str::is(strtoupper($pattern), $name)) {
-                return true;
-            }
-        }
-
-        return false;
+        return array_any($patterns, fn (string $pattern) => Str::is(strtoupper($pattern), $name));
     }
 
     protected function isPlainText(string $value, string $prefix): bool
