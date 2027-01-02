@@ -98,7 +98,7 @@ return [
 
 ### 1. Install the package
 
-**Requirements:** PHP 8.4+ and Laravel 12 or 13.
+**Requirements:** PHP 8.4+ and Laravel 12 or 13 (8.4, 8.5 and 8.6 are tested; 8.6 requires Laravel 13).
 
 ```bash
 composer require grazulex/laravel-configrypt
